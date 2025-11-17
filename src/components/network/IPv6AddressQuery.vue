@@ -344,7 +344,8 @@ export default {
 
 <style scoped>
 .ipv6-address-query {
-  max-width: 800px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -362,6 +363,8 @@ export default {
   background: #f8f9fa;
   padding: 20px;
   border-radius: 8px;
+  width: 100%;
+  max-width: none;
 }
 
 .query-section {
@@ -424,8 +427,9 @@ export default {
 
 .result-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 20px;
+  width: 100%;
 }
 
 .result-item {
@@ -502,8 +506,10 @@ export default {
 
 .address-types {
   display: grid;
-  gap: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
   margin-bottom: 20px;
+  width: 100%;
 }
 
 .type-item {
@@ -554,6 +560,8 @@ export default {
   border-collapse: collapse;
   margin-top: 10px;
   font-size: 14px;
+  min-width: 100%;
+  table-layout: fixed;
 }
 
 .address-ranges th,

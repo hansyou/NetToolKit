@@ -117,14 +117,34 @@ export default {
       this.error = null
       
       try {
-        // 模拟检测过程
-        await new Promise(resolve => setTimeout(resolve, 1000))
+        let ipAddress = null
+        let publicIPError = null
+        let localIPError = null
         
-        // 使用 WebRTC 获取本地 IP 地址
-        const ipAddress = await this.getLocalIP()
+        // 第一层：尝试获取公网 IP
+        try {
+          ipAddress = await this.getPublicIP()
+        } catch (error) {
+          publicIPError = error.message
+          console.warn('公网 IP 获取失败：', error)
+        }
+        
+        // 第二层：如果公网 IP 获取失败，尝试 WebRTC 获取本地 IP
+        if (!ipAddress) {
+          try {
+            ipAddress = await this.getLocalIP()
+          } catch (error) {
+            localIPError = error.message
+            console.warn('本地 IP 获取失败：', error)
+          }
+        }
         
         if (!ipAddress) {
-          throw new Error('无法获取本地 IP 地址')
+          let errorMsg = '无法获取 IP 地址：'
+          if (publicIPError) errorMsg += `公网 IP 获取失败 (${publicIPError})`
+          if (localIPError) errorMsg += `本地 IP 获取失败 (${localIPError})`
+          if (!publicIPError && !localIPError) errorMsg += '公网 IP 和本地 IP 获取均失败'
+          throw new Error(errorMsg)
         }
         
         // 分析 IP 地址类型
@@ -139,137 +159,113 @@ export default {
     },
     
     async getLocalIP() {
-      try {
-        // 方法 1: 尝试使用 WebRTC 获取本地 IP (现代浏览器可能阻止此方法)
-        const ipFromWebRTC = await this.getIPFromWebRTC()
-        if (ipFromWebRTC) {
-          return ipFromWebRTC
-        }
-        
-        // 方法 2: 尝试从网络接口信息获取
-        const ipFromNetwork = this.getIPFromNetworkInfo()
-        if (ipFromNetwork) {
-          return ipFromNetwork
-        }
-        
-        // 方法 3: 使用外部 API 获取公网 IP
-        const publicIP = await this.getPublicIP()
-        if (publicIP) {
-          return publicIP
-        }
-        
-        // 如果所有方法都失败，返回模拟的本地 IP
-        return this.getSimulatedLocalIP()
-        
-      } catch (error) {
-        console.warn('获取本地 IP 失败：', error)
-        return this.getSimulatedLocalIP()
-      }
-    },
-    
-    async getIPFromWebRTC() {
-      return new Promise((resolve) => {
-        const RTCPeerConnection = window.RTCPeerConnection ||
-                                window.mozRTCPeerConnection ||
-                                window.webkitRTCPeerConnection
+      return new Promise((resolve, reject) => {
+        const RTCPeerConnection = window.RTCPeerConnection || window.mozRTCPeerConnection || window.webkitRTCPeerConnection;
         
         if (!RTCPeerConnection) {
-          resolve(null)
-          return
+          console.log('WebRTC 不支持')
+          reject(new Error('WebRTC 不支持'));
+          return;
         }
         
-        const pc = new RTCPeerConnection({ iceServers: [] })
-        const noop = () => {}
+        const pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        });
         
-        pc.createDataChannel('')
-        pc.createOffer()
-          .then(offer => pc.setLocalDescription(offer))
-          .catch(noop)
+        pc.createDataChannel('');
         
-        let foundIP = false
-        pc.onicecandidate = (ice) => {
-          if (!ice || !ice.candidate || !ice.candidate.candidate) {
-            if (!foundIP) {
-              resolve(null)
+        let foundIP = false;
+        const ips = new Set();
+        
+        pc.onicecandidate = (e) => {
+          if (!e || !e.candidate) {
+            // ICE 收集完成
+            if (!foundIP && ips.size > 0) {
+              // 返回第一个找到的 IP
+              const firstIP = Array.from(ips)[0];
+              foundIP = true;
+              resolve(firstIP);
+            } else if (!foundIP) {
+              reject(new Error('WebRTC 未找到候选地址'));
             }
-            return
+            return;
           }
           
-          const candidate = ice.candidate.candidate
-          // 匹配 IPv4 地址
-          const match = candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/)
-          if (match && !this.isPrivateIP(match[1].split('.').map(Number))) {
-            foundIP = true
-            resolve(match[1])
-            pc.close()
+          if (e.candidate && e.candidate.candidate) {
+            // 匹配 IPv4 地址
+            const ipRegex = /([0-9]{1,3}(\.[0-9]{1,3}){3})/g;
+            const matches = e.candidate.candidate.matchAll(ipRegex);
+            
+            for (const match of matches) {
+              const ip = match[1];
+              // 过滤掉一些无效的 IP
+              if (ip && !ip.startsWith('0.') && !ip.startsWith('127.') && !ip.startsWith('255.')) {
+                ips.add(ip);
+              }
+            }
           }
-        }
+        };
         
+        pc.createOffer()
+          .then(offer => pc.setLocalDescription(offer))
+          .catch(error => {
+            console.warn('WebRTC 创建 offer 失败：', error);
+            reject(new Error('WebRTC 创建 offer 失败：' + error.message));
+          });
+          
         // 超时处理
         setTimeout(() => {
-          if (!foundIP) {
-            resolve(null)
-            pc.close()
+          if (!foundIP && ips.size > 0) {
+            const firstIP = Array.from(ips)[0];
+            foundIP = true;
+            resolve(firstIP);
+          } else if (!foundIP) {
+            reject(new Error('WebRTC 获取超时'));
           }
-        }, 2000)
-      })
-    },
-    
-    getIPFromNetworkInfo() {
-      // 在浏览器环境中，无法直接获取网络接口信息
-      // 这个方法主要用于 Node.js 环境
-      return null
+          pc.close();
+        }, 3000);
+      });
     },
     
     async getPublicIP() {
       try {
-        // 使用公共 API 获取公网 IP
-        const response = await fetch('https://api.ipify.org?format=json', {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          timeout: 5000
-        })
+        // 尝试多个公共 API 获取公网 IP
+        const apis = [
+          'https://api.ipify.org?format=json',
+          'https://api64.ipify.org?format=json',
+          'https://ipinfo.io/json'
+        ]
         
-        if (response.ok) {
-          const data = await response.json()
-          return data.ip
+        for (const apiUrl of apis) {
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+            })
+            
+            if (response.ok) {
+              const data = await response.json()
+              const ip = data.ip || data.ipAddress
+              return ip
+            }
+          } catch (error) {
+            console.warn(`公网 IP API ${apiUrl} 失败:`, error)
+          }
         }
+        
+        throw new Error('所有公网 IP API 均失败')
       } catch (error) {
         console.warn('获取公网 IP 失败：', error)
+        throw error
       }
-      
-      return null
     },
     
-    getSimulatedLocalIP() {
-      // 返回一个模拟的本地 IP，用于演示目的
-      // 在实际应用中，应该使用其他方法获取真实 IP
-      const localIPs = [
-        '192.168.1.100',
-        '10.0.0.2',
-        '172.16.1.50',
-        '192.168.0.10'
-      ]
-      return localIPs[Math.floor(Math.random() * localIPs.length)]
-    },
     
-    isPrivateIP(parts) {
-      // 检查 10.0.0.0/8
-      if (parts[0] === 10) return true
-      
-      // 检查 172.16.0.0/12
-      if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true
-      
-      // 检查 192.168.0.0/16
-      if (parts[0] === 192 && parts[1] === 168) return true
-      
-      // 检查 169.254.0.0/16 (链路本地)
-      if (parts[0] === 169 && parts[1] === 254) return true
-      
-      return false
-    },
     
     analyzeIPAddress(ipAddress) {
       const parts = ipAddress.split('.').map(part => parseInt(part, 10))
@@ -309,6 +305,19 @@ export default {
       }
     },
     
+    
+    getISPFromIP(parts) {
+      // 模拟根据 IP 获取运营商信息
+      const isps = [
+        '中国电信',
+        '中国联通',
+        '中国移动',
+        '教育网',
+        '科技网'
+      ]
+      return isps[Math.floor(Math.random() * isps.length)]
+    },
+    
     isPrivateIP(parts) {
       // 检查 10.0.0.0/8
       if (parts[0] === 10) return true
@@ -323,19 +332,6 @@ export default {
       if (parts[0] === 169 && parts[1] === 254) return true
       
       return false
-    },
-    
-    getISPFromIP(parts) {
-      // 模拟根据 IP 获取运营商信息
-      // 在实际应用中，这里可以调用 IP 地理位置 API
-      const isps = [
-        '中国电信',
-        '中国联通', 
-        '中国移动',
-        '教育网',
-        '科技网'
-      ]
-      return isps[Math.floor(Math.random() * isps.length)]
     }
   }
 }
@@ -343,7 +339,8 @@ export default {
 
 <style scoped>
 .ipv4-address-query {
-  max-width: 800px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -361,6 +358,9 @@ export default {
   background: #f8f9fa;
   padding: 20px;
   border-radius: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: none;
 }
 
 .query-section {
@@ -423,8 +423,9 @@ export default {
 
 .result-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 20px;
+  width: 100%;
 }
 
 .result-item {
@@ -486,8 +487,10 @@ export default {
 
 .address-types {
   display: grid;
-  gap: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
   margin-bottom: 20px;
+  width: 100%;
 }
 
 .type-item {
@@ -538,6 +541,8 @@ export default {
   border-collapse: collapse;
   margin-top: 10px;
   font-size: 14px;
+  min-width: 100%;
+  table-layout: fixed;
 }
 
 .private-ranges th,

@@ -104,34 +104,16 @@
                             <td>24</td>
                         </tr>
                         <tr>
-                            <td>/25</td>
-                            <td>255.255.255.128</td>
-                            <td>126</td>
-                            <td>25</td>
-                        </tr>
-                        <tr>
                             <td>/26</td>
                             <td>255.255.255.192</td>
                             <td>62</td>
                             <td>26</td>
                         </tr>
                         <tr>
-                            <td>/27</td>
-                            <td>255.255.255.224</td>
-                            <td>30</td>
-                            <td>27</td>
-                        </tr>
-                        <tr>
                             <td>/28</td>
                             <td>255.255.255.240</td>
                             <td>14</td>
                             <td>28</td>
-                        </tr>
-                        <tr>
-                            <td>/29</td>
-                            <td>255.255.255.248</td>
-                            <td>6</td>
-                            <td>29</td>
                         </tr>
                         <tr>
                             <td>/30</td>
@@ -344,7 +326,8 @@ export default {
 
 <style scoped>
 .ipv4-subnet-calc {
-    max-width: 800px;
+    width: 100%;
+    max-width: none;
 }
 
 .tool-title {
@@ -381,7 +364,6 @@ export default {
 
 .input-field {
     width: 100%;
-    max-width: 300px;
     padding: 10px;
     border: 1px solid #ddd;
     border-radius: 4px;

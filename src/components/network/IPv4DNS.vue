@@ -286,7 +286,8 @@ export default {
 
 <style scoped>
 .ipv4-dns {
-  max-width: 800px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -304,6 +305,8 @@ export default {
   background: #f8f9fa;
   padding: 20px;
   border-radius: 8px;
+  width: 100%;
+  max-width: none;
 }
 
 .input-section {
@@ -323,11 +326,11 @@ export default {
 
 .input-field {
   width: 100%;
-  max-width: 400px;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid #ddd;
   border-radius: 4px;
   font-size: 14px;
+  max-width: none;
 }
 
 .input-field:focus {
@@ -519,9 +522,10 @@ export default {
 
 .summary {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
   margin-top: 20px;
+  width: 100%;
 }
 
 .summary-item {
@@ -583,6 +587,8 @@ export default {
   border-collapse: collapse;
   margin-top: 10px;
   font-size: 14px;
+  min-width: 100%;
+  table-layout: fixed;
 }
 
 .common-domains th,

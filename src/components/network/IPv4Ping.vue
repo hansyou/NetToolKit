@@ -230,7 +230,8 @@ export default {
 
 <style scoped>
 .ipv4-ping {
-  max-width: 800px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -267,7 +268,6 @@ export default {
 
 .input-field {
   width: 100%;
-  max-width: 300px;
   padding: 10px;
   border: 1px solid #ddd;
   border-radius: 4px;

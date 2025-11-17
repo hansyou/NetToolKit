@@ -35,11 +35,26 @@ body {
   height: 100vh;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 
 .main-container {
   flex: 1;
   display: flex;
-  overflow: hidden;
+  overflow: auto;
+  width: 100%;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .main-container {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    font-size: 14px;
+  }
 }
 </style>

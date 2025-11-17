@@ -303,7 +303,8 @@ export default {
 
 <style scoped>
 .website-check {
-  max-width: 800px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -340,7 +341,6 @@ export default {
 
 .input-field {
   width: 100%;
-  max-width: 400px;
   padding: 10px;
   border: 1px solid #ddd;
   border-radius: 4px;
@@ -416,7 +416,6 @@ export default {
   margin-bottom: 25px;
   background: white;
   border-radius: 8px;
-  overflow: hidden;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 

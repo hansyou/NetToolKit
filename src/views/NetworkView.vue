@@ -118,13 +118,16 @@ export default {
 .network-view {
   display: flex;
   height: 100%;
+  width: 100%;
 }
 
 .sidebar {
   width: 250px;
+  min-width: 250px;
   background: #fafafa;
   border-right: 1px solid #e0e0e0;
   padding: 20px 0;
+  overflow-y: auto;
 }
 
 .sidebar-title {
@@ -194,6 +197,45 @@ export default {
   flex: 1;
   padding: 20px;
   background: white;
+  min-height: 100%;
+  width: 100%;
   overflow-y: auto;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .network-view {
+    flex-direction: column;
+  }
+  
+  .sidebar {
+    width: 100%;
+    min-width: 100%;
+    border-right: none;
+    border-bottom: 1px solid #e0e0e0;
+  }
+  
+  .content {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sidebar {
+    padding: 15px 0;
+  }
+  
+  .sidebar-title {
+    padding: 0 15px 10px;
+    font-size: 14px;
+  }
+  
+  .tool-menu li {
+    padding: 8px 10px 8px 15px;
+  }
+  
+  .content {
+    padding: 10px;
+  }
 }
 </style>

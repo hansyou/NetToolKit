@@ -286,7 +286,8 @@ export default {
 
 <style scoped>
 .json-formatter {
-  max-width: 1200px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -302,9 +303,10 @@ export default {
 
 .tool-content {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
   gap: 20px;
   margin-bottom: 30px;
+  width: 100%;
 }
 
 .input-section,
@@ -314,7 +316,6 @@ export default {
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
 }
 
 .input-header,
@@ -382,7 +383,8 @@ export default {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 14px;
   line-height: 1.5;
-  min-height: 300px;
+  min-height: 400px;
+  width: 100%;
 }
 
 .json-textarea:focus {
@@ -406,11 +408,12 @@ export default {
   padding: 20px;
   margin: 0;
   background: #f8f9fa;
-  overflow-x: auto;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 14px;
   line-height: 1.5;
-  min-height: 300px;
+  min-height: 400px;
+  width: 100%;
+  overflow-y: auto;
 }
 
 /* JSON 语法高亮样式 */
@@ -446,9 +449,10 @@ export default {
 
 .info-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
   margin-bottom: 30px;
+  width: 100%;
 }
 
 .info-item {
@@ -507,10 +511,71 @@ export default {
   background: #f8f9fa;
   padding: 20px;
   border-radius: 6px;
-  overflow-x: auto;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 13px;
   line-height: 1.4;
   margin: 0;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .tool-content {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  
+  .input-header,
+  .output-header {
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  
+  .input-actions,
+  .output-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  
+  .json-textarea,
+  .json-output {
+    min-height: 300px;
+  }
+  
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .tool-content {
+    gap: 10px;
+  }
+  
+  .input-header,
+  .output-header {
+    padding: 10px 15px;
+  }
+  
+  .json-textarea,
+  .json-output {
+    padding: 15px;
+    min-height: 250px;
+  }
+  
+  .action-button {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  
+  .example-tabs {
+    justify-content: center;
+  }
+  
+  .example-tab {
+    font-size: 11px;
+    padding: 6px 12px;
+  }
 }
 </style>

@@ -196,7 +196,8 @@ function hello() {
 
 <style scoped>
 .markdown-editor {
-  max-width: 1200px;
+  width: 100%;
+  max-width: none;
 }
 
 .tool-title {
@@ -212,10 +213,11 @@ function hello() {
 
 .editor-container {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
   gap: 20px;
-  height: 500px;
+  min-height: 600px;
   margin-bottom: 30px;
+  width: 100%;
 }
 
 .editor-section,
@@ -225,7 +227,6 @@ function hello() {
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
 }
 
 .section-header {
@@ -287,6 +288,8 @@ function hello() {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 14px;
   line-height: 1.5;
+  width: 100%;
+  min-height: 400px;
 }
 
 .editor-textarea:focus {
@@ -296,8 +299,10 @@ function hello() {
 .preview-content {
   flex: 1;
   padding: 20px;
-  overflow-y: auto;
   line-height: 1.6;
+  width: 100%;
+  min-height: 400px;
+  overflow-y: auto;
 }
 
 .preview-content h1,
@@ -347,7 +352,6 @@ function hello() {
   background: #f6f8fa;
   padding: 16px;
   border-radius: 6px;
-  overflow-x: auto;
   margin-bottom: 16px;
 }
 
@@ -382,8 +386,9 @@ function hello() {
 
 .syntax-examples {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 15px;
+  width: 100%;
 }
 
 .syntax-item {
@@ -399,5 +404,49 @@ function hello() {
   border-radius: 3px;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 0.9em;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .editor-container {
+    grid-template-columns: 1fr;
+    min-height: 400px;
+  }
+  
+  .editor-section,
+  .preview-section {
+    min-height: 300px;
+  }
+  
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  
+  .toolbar-button {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .editor-container {
+    gap: 15px;
+  }
+  
+  .section-header {
+    padding: 10px 15px;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  
+  .editor-textarea,
+  .preview-content {
+    padding: 15px;
+  }
+  
+  .syntax-examples {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
