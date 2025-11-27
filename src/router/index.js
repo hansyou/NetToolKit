@@ -74,6 +74,16 @@ const routes = [
         path: 'json-formatter',
         name: 'JsonFormatter',
         component: () => import('../components/document/JsonFormatter.vue')
+      },
+      {
+        path: 'word-to-pdf',
+        name: 'WordToPdf',
+        component: () => import('../components/document/WordToPdfConverter.vue')
+      },
+      {
+        path: 'image-converter',
+        name: 'ImageConverter',
+        component: () => import('../components/document/ImageFormatConverter.vue')
       }
     ]
   }

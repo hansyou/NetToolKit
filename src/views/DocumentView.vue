@@ -27,7 +27,9 @@ export default {
     return {
       documentTools: [
         { id: 'markdown-editor', name: 'Markdown 编辑器' },
-        { id: 'json-formatter', name: 'JSON 格式化' }
+        { id: 'json-formatter', name: 'JSON 格式化' },
+        { id: 'word-to-pdf', name: 'Word 转 PDF' },
+        { id: 'image-converter', name: '图片格式转换' }
       ],
       currentTool: 'markdown-editor'
     }

@@ -133,18 +133,52 @@ export default {
       this.error = null
       
       try {
-        // 模拟检测过程
-        await new Promise(resolve => setTimeout(resolve, 1000))
+        let ipAddress = null
+        let publicIPError = null
+        let localIPError = null
+        let alternativeIPError = null
         
-        // 获取 IPv6 地址
-        const ipv6Address = await this.getIPv6Address()
+        // 第一层：尝试获取公网 IPv6
+        try {
+          ipAddress = await this.getPublicIPv6()
+        } catch (error) {
+          publicIPError = error.message
+          console.warn('公网 IPv6 获取失败：', error)
+        }
         
-        if (!ipv6Address) {
-          throw new Error('无法获取 IPv6 地址')
+        // 第二层：如果公网 IPv6 获取失败，尝试 WebRTC 获取本地 IPv6
+        if (!ipAddress) {
+          try {
+            ipAddress = await this.getIPv6FromWebRTC()
+          } catch (error) {
+            localIPError = error.message
+            console.warn('WebRTC IPv6 获取失败：', error)
+          }
+        }
+        
+        // 第三层：如果前两种方法都失败，尝试备用方法
+        if (!ipAddress) {
+          try {
+            ipAddress = await this.getIPv6Alternative()
+          } catch (error) {
+            alternativeIPError = error.message
+            console.warn('备用 IPv6 获取失败：', error)
+          }
+        }
+        
+        if (!ipAddress) {
+          let errorMsg = '无法获取 IPv6 地址：'
+          if (publicIPError) errorMsg += `公网 IPv6 获取失败 (${publicIPError})`
+          if (localIPError) errorMsg += `本地 IPv6 获取失败 (${localIPError})`
+          if (alternativeIPError) errorMsg += `备用方法获取失败 (${alternativeIPError})`
+          if (!publicIPError && !localIPError && !alternativeIPError) {
+            errorMsg += '所有 IPv6 地址获取方法均失败'
+          }
+          throw new Error(errorMsg)
         }
         
         // 分析 IPv6 地址类型
-        const analysis = this.analyzeIPv6Address(ipv6Address)
+        const analysis = this.analyzeIPv6Address(ipAddress)
         this.result = analysis
         
       } catch (err) {
@@ -176,6 +210,16 @@ export default {
         isp = '未知'
         networkType = '本地回环'
         typeClass = 'local'
+      } else if (ipAddress.startsWith('2001:db8:')) {
+        addressType = '文档地址'
+        isp = '未知'
+        networkType = '文档示例'
+        typeClass = 'local'
+      } else if (ipAddress.startsWith('ff')) {
+        addressType = '多播地址'
+        isp = '未知'
+        networkType = '多播网络'
+        typeClass = 'local'
       }
       
       // 如果是全球单播地址，尝试获取运营商信息（模拟）
@@ -205,138 +249,167 @@ export default {
       return isps[Math.floor(Math.random() * isps.length)]
     },
     
-    async getIPv6Address() {
+    
+    async getIPv6FromWebRTC() {
+      return new Promise((resolve, reject) => {
+        const RTCPeerConnection = window.RTCPeerConnection || window.mozRTCPeerConnection || window.webkitRTCPeerConnection;
+        
+        if (!RTCPeerConnection) {
+          console.log('WebRTC 不支持')
+          reject(new Error('WebRTC 不支持'));
+          return;
+        }
+        
+        const pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        });
+        
+        pc.createDataChannel('');
+        
+        let foundIP = false;
+        const ips = new Set();
+        
+        pc.onicecandidate = (e) => {
+          if (!e || !e.candidate) {
+            // ICE 收集完成
+            if (!foundIP && ips.size > 0) {
+              // 返回第一个找到的 IPv6 地址
+              const firstIP = Array.from(ips)[0];
+              foundIP = true;
+              resolve(firstIP);
+            } else if (!foundIP) {
+              reject(new Error('WebRTC 未找到候选地址'));
+            }
+            return;
+          }
+          
+          if (e.candidate && e.candidate.candidate) {
+            // 匹配 IPv6 地址 - 改进的正则表达式
+            const ipRegex = /([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){7})|([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,6}::[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,6})/g;
+            const matches = e.candidate.candidate.matchAll(ipRegex);
+            
+            for (const match of matches) {
+              const ip = match[0];
+              // 接受所有有效的 IPv6 地址，包括链路本地地址
+              if (ip && !ip.startsWith('::')) {
+                ips.add(ip);
+              }
+            }
+          }
+        };
+        
+        pc.createOffer()
+          .then(offer => pc.setLocalDescription(offer))
+          .catch(error => {
+            console.warn('WebRTC 创建 offer 失败：', error);
+            reject(new Error('WebRTC 创建 offer 失败：' + error.message));
+          });
+          
+        // 超时处理
+        setTimeout(() => {
+          if (!foundIP && ips.size > 0) {
+            const firstIP = Array.from(ips)[0];
+            foundIP = true;
+            resolve(firstIP);
+          } else if (!foundIP) {
+            reject(new Error('WebRTC 获取超时'));
+          }
+          pc.close();
+        }, 3000);
+      });
+    },
+    
+    
+    async getPublicIPv6() {
       try {
-        // 方法 1: 尝试使用 WebRTC 获取 IPv6 地址
-        const ipFromWebRTC = await this.getIPv6FromWebRTC()
-        if (ipFromWebRTC) {
-          return ipFromWebRTC
+        // 尝试多个公共 API 获取公网 IPv6
+        const apis = [
+          'https://api64.ipify.org?format=json',
+          'https://api6.ipify.org?format=json',
+          'https://ipv6.seeip.org/json',
+          'https://ipinfo.io/json'
+        ]
+        
+        for (const apiUrl of apis) {
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+            })
+            
+            if (response.ok) {
+              const data = await response.json()
+              const ip = data.ip || data.ipAddress
+              // 检查是否为 IPv6 地址
+              if (ip && ip.includes(':') && !ip.includes('.')) {
+                return ip
+              }
+            }
+          } catch (error) {
+            console.warn(`公网 IPv6 API ${apiUrl} 失败:`, error)
+          }
         }
         
-        // 方法 2: 尝试从网络接口信息获取
-        const ipFromNetwork = this.getIPv6FromNetworkInfo()
-        if (ipFromNetwork) {
-          return ipFromNetwork
-        }
-        
-        // 方法 3: 使用外部 API 获取 IPv6 地址
-        const publicIPv6 = await this.getPublicIPv6()
-        if (publicIPv6) {
-          return publicIPv6
-        }
-        
-        // 如果所有方法都失败，返回模拟的 IPv6 地址
-        return this.getSimulatedIPv6Address()
-        
+        throw new Error('所有公网 IPv6 API 均失败或未返回 IPv6 地址')
       } catch (error) {
-        console.warn('获取 IPv6 地址失败：', error)
-        return this.getSimulatedIPv6Address()
+        console.warn('获取公网 IPv6 失败：', error)
+        throw error
       }
     },
     
-    async getIPv6FromWebRTC() {
-      return new Promise((resolve) => {
-        const RTCPeerConnection = window.RTCPeerConnection ||
-                                window.mozRTCPeerConnection ||
-                                window.webkitRTCPeerConnection
+    
+    async getIPv6Alternative() {
+      // 备用方法：使用更简单的 WebRTC 实现
+      return new Promise((resolve, reject) => {
+        const RTCPeerConnection = window.RTCPeerConnection || window.mozRTCPeerConnection || window.webkitRTCPeerConnection;
         
         if (!RTCPeerConnection) {
-          resolve(null)
-          return
+          reject(new Error('WebRTC 不支持'));
+          return;
         }
         
-        const pc = new RTCPeerConnection({ iceServers: [] })
-        const noop = () => {}
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        const noop = () => {};
         
-        pc.createDataChannel('')
+        pc.createDataChannel('');
         pc.createOffer()
           .then(offer => pc.setLocalDescription(offer))
-          .catch(noop)
+          .catch(noop);
         
-        let foundIP = false
+        let foundIP = false;
         pc.onicecandidate = (ice) => {
           if (!ice || !ice.candidate || !ice.candidate.candidate) {
             if (!foundIP) {
-              resolve(null)
+              reject(new Error('WebRTC 未找到候选地址'));
             }
-            return
+            return;
           }
           
-          const candidate = ice.candidate.candidate
+          const candidate = ice.candidate.candidate;
           // 匹配 IPv6 地址
-          const regex = /([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}/
-          const match = candidate.match(regex)
+          const regex = /([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){7})|([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,6}::[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,6})/;
+          const match = candidate.match(regex);
           
           if (match) {
-            foundIP = true
-            resolve(match[0])
-            pc.close()
+            foundIP = true;
+            resolve(match[0]);
+            pc.close();
           }
-        }
+        };
         
         // 超时处理
         setTimeout(() => {
           if (!foundIP) {
-            resolve(null)
-            pc.close()
+            reject(new Error('WebRTC 获取超时'));
+            pc.close();
           }
-        }, 2000)
-      })
-    },
-    
-    getIPv6FromNetworkInfo() {
-      // 在浏览器环境中，无法直接获取网络接口信息
-      // 这个方法主要用于 Node.js 环境
-      return null
-    },
-    
-    async getPublicIPv6() {
-      try {
-        // 使用公共 API 获取 IPv6 地址
-        const response = await fetch('https://api64.ipify.org?format=json', {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          timeout: 5000
-        })
-        
-        if (response.ok) {
-          const data = await response.json()
-          return data.ip
-        }
-      } catch (error) {
-        console.warn('获取 IPv6 公网地址失败：', error)
-      }
-      
-      return null
-    },
-    
-    getSimulatedIPv6Address() {
-      // 返回一个模拟的 IPv6 地址，用于演示目的
-      const ipv6Addresses = [
-        '2408:8207:1821:3d10::1',
-        '2001:da8:8000:1::202',
-        '240e:378:8000::1',
-        '2409:8a00:7805:10::1'
-      ]
-      return ipv6Addresses[Math.floor(Math.random() * ipv6Addresses.length)]
-    },
-    
-    getConnectionInfo() {
-      const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection
-      
-      if (connection) {
-        return {
-          connectionType: connection.effectiveType || '未知',
-          downlink: connection.downlink || '未知'
-        }
-      }
-      
-      return {
-        connectionType: '未知',
-        downlink: '未知'
-      }
+        }, 2000);
+      });
     }
   }
 }
